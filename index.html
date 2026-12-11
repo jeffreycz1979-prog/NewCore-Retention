@@ -347,8 +347,25 @@ body { background: var(--bg); color: var(--text); font-family: var(--sans); min-
 
 <script>
 // ══ 設定 ══
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbyH7eKHysJqrHL_Fgq_fY0aq_tLDPz73y_pVTl03vgVLxMQAJDGx8tyHhBIg5vHDCHuLw/exec';
-// ↑ 換成你的續讀 GAS 部署網址
+const GAS_URL_PROD = 'https://script.google.com/macros/s/AKfycbyH7eKHysJqrHL_Fgq_fY0aq_tLDPz73y_pVTl03vgVLxMQAJDGx8tyHhBIg5vHDCHuLw/exec';
+// ↑ 正式版續讀 GAS 部署網址
+const GAS_URL_TEST = '';
+// ↑ 測試副本的部署網址（/exec 結尾）。網址加 ?gas=test 才會用它
+
+// 網址有 ?gas=test → 連測試副本；其他一律連正式版。
+// 測試網址還沒填時不會偷偷退回正式版，而是直接報錯，免得以為在測試、其實改到正式資料。
+const GAS_IS_TEST = new URLSearchParams(location.search).get('gas') === 'test';
+const GAS_URL     = GAS_IS_TEST ? GAS_URL_TEST : GAS_URL_PROD;
+
+if (GAS_IS_TEST) {
+  document.title = '[測試] ' + document.title;
+  const tag = document.createElement('div');
+  tag.textContent = GAS_URL ? '🧪 測試副本' : '🧪 測試副本網址還沒設定';
+  tag.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;padding:6px 12px;' +
+    'border-radius:6px;background:#f59e0b;color:#111;font:600 12px/1.4 sans-serif;' +
+    'box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none;';
+  document.body.appendChild(tag);
+}
 
 // ══ 狀態 ══
 let _pw = '', _role = '', _classes = [], _loss = [], _teachers = [], _term = '';
@@ -365,6 +382,7 @@ let _teacherTerm = '';     // 老師頁目前顯示的學期（空=當季）
 // ══ JSONP ══
 function callGAS(params) {
   return new Promise(function(resolve, reject) {
+    if (!GAS_URL) { reject(new Error('測試副本網址還沒設定')); return; }
     const cb = 'cb_' + Date.now() + '_' + Math.random().toString(36).slice(2);
     const sc = document.createElement('script');
     window[cb] = function(data) { resolve(data); delete window[cb]; sc.remove(); };
@@ -377,6 +395,7 @@ function callGAS(params) {
 }
 
 async function postGAS(payload) {
+  if (!GAS_URL) throw new Error('測試副本網址還沒設定');
   const res = await fetch(GAS_URL, {
     method: 'POST', redirect: 'follow',
     body: JSON.stringify(Object.assign({}, payload, { password: _pw })),
